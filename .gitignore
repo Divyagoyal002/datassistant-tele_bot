@@ -1,0 +1,7 @@
+bot_data.pkl
+.env
+.venv/
+__pycache__/
+*.log*
+bot_data.pkl
+.DS_Store
