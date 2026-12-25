@@ -7,7 +7,7 @@ from datetime import date
 from utils.formatter import to_html
 from telegram.error import NetworkError
 from telegram.ext import Application, CommandHandler, PicklePersistence, filters
-
+from src.watch import restore_watches, unwatch, watch
 from config import BOT_TOKEN
 from src.emailer import send_email
 from utils.logging_config import setup_logging
@@ -53,7 +53,6 @@ async def start(update, context):
 async def search_command(update, context):
     user = update.effective_user.id
     query = " ".join(context.args)
-    logger.info("Search requested by user %s: %r", user, query)
     if not query:
         await update.message.reply_text("Usage: /search <keyword>")
         return
@@ -61,19 +60,43 @@ async def search_command(update, context):
         await update.message.reply_text("Please wait 10 seconds.")
         return
 
-    await update.message.reply_text("Searching...")
+    logger.info("Search requested by user %s: %r", user, query)
+    await update.message.reply_text("Searching and reading the top pages...")
     try:
         results = await asyncio.to_thread(search, query)
     except Exception:
         logger.exception("Search failed for user %s", user)
         await update.message.reply_text("Search failed. Try again.")
         return
-    logger.info("Search for user %s returned %d results", user, len(results))
 
-    text = "\n\n".join(f"{title}\n{link}" for title, link in results)
-    context.user_data["last"] = text
-    await update.message.reply_text(text[:4000] or "No results found.")
-    logger.info("Search results sent to user %s", user)
+    pages, sources = [], []
+    for title, link in results:
+        try:
+            text = await asyncio.to_thread(scrape, link)
+        except Exception as e:
+            logger.warning("Skipping %s: %s", link, type(e).__name__)
+            continue
+        if text:
+            pages.append(text[:3800])
+            sources.append(f"{title}\n{link}")
+        if len(pages) == 3:
+            break
+
+    if not pages:
+        await update.message.reply_text("Could not read any of the results.")
+        return
+
+    try:
+        summary = await asyncio.to_thread(summarize, "\n\n".join(pages))
+    except Exception:
+        logger.exception("Summary failed for user %s", user)
+        summary = "AI summary unavailable."
+
+    result = f"{summary[:2500]}\n\nSources:\n" + "\n\n".join(sources)
+    result = result[:3800]
+    context.user_data["last"] = result
+    await update.message.reply_text(to_html(result), parse_mode="HTML")
+    logger.info("Search summary sent to user %s (%d pages)", user, len(pages))
 
 
 async def scrape_command(update, context):
@@ -196,7 +219,14 @@ async def email_command(update, context):
 
 
 def main():
-    app = Application.builder().token(BOT_TOKEN).build()
+    persistence = PicklePersistence(filepath="bot_data.pkl", update_interval=10)
+    app = (
+        Application.builder()
+        .token(BOT_TOKEN)
+        .persistence(persistence)
+        .post_init(restore_watches)
+        .build()
+    )
     commands = {
         "start": start,
         "search": search_command,
@@ -204,6 +234,8 @@ def main():
         "setemail": setemail,
         "verify": verify,
         "email": email_command,
+        "watch": watch,
+        "unwatch": unwatch,
     }
     for name, handler in commands.items():
         app.add_handler(CommandHandler(name, handler, filters=filters.UpdateType.MESSAGE))
@@ -213,5 +245,4 @@ def main():
 
 
 if __name__ == "__main__":
-    persistence = PicklePersistence(filepath="bot_data.pkl", update_interval=10)
-    app = Application.builder().token(BOT_TOKEN).persistence(persistence).build()
+    main()

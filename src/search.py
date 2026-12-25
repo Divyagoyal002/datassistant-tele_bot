@@ -1,11 +1,8 @@
-from ddgs import DDGS
+from config import TAVILY_API_KEY
+from tavily import TavilyClient
+
 
 def search(query):
-    results = DDGS().text(query, max_results=5)
-    return [(r["title"], r["href"]) for r in results]
-
-if __name__ == "__main__":
-    for title, link in search("latest AI news"):
-        print(title)
-        print(link)
-        print()
+    client = TavilyClient(api_key=TAVILY_API_KEY)
+    response = client.search(query, max_results=8)
+    return [(r["title"], r["url"]) for r in response["results"]]

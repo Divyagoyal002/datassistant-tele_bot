@@ -26,6 +26,8 @@ LOGGING = {
         "httpx": {"level": "WARNING"},
         "apscheduler": {"level": "WARNING"},
         "telegram": {"level": "WARNING"},
+        "primp": {"level": "WARNING"},
+        "httpx2": {"level": "WARNING"},
     },
     "root": {"level": "INFO", "handlers": ["console", "file"]},
 }
