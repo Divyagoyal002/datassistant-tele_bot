@@ -5,7 +5,8 @@ import secrets
 import time
 from datetime import date
 from utils.formatter import to_html
-from telegram.error import NetworkError
+from telegram import Update
+from telegram.error import BadRequest, NetworkError, TelegramError
 from telegram.ext import Application, CommandHandler, PicklePersistence, filters
 from src.watch import restore_watches, unwatch, watch
 from config import BOT_TOKEN
@@ -37,16 +38,30 @@ def mask(email):
 
 
 async def on_error(update, context):
-    if isinstance(context.error, NetworkError):
-        logger.warning("Network problem, retrying: %s", context.error)
+    error = context.error
+    # BadRequest is a kind of NetworkError, but it means a bug, not a bad connection
+    if isinstance(error, NetworkError) and not isinstance(error, BadRequest):
+        logger.warning("Network problem: %s", error)
         return
-    logger.error("Unhandled error", exc_info=context.error)
+    logger.error("Unhandled error", exc_info=error)
+    if isinstance(update, Update) and update.effective_message:
+        try:
+            await update.effective_message.reply_text("Something went wrong. Please try again.")
+        except TelegramError:
+            logger.warning("Could not tell the user about the error")
 
 
 async def start(update, context):
     logger.info("User %s started the bot", update.effective_user.id)
     await update.message.reply_text(
-        "Commands: /search <keyword>, /scrape <url>, /setemail, /verify, /email"
+        "Commands: \n"
+        "/search <keyword> - search and summarize the top pages\n"
+        "/scrape <url> - summarize one page\n"
+        "/watch <keyword> - send new links every 6 hours\n"
+        "/unwatch - stop watching\n"
+        "/setemail <email> - add your email\n"
+        "/verify <code> - confirm your email\n"
+        "/email - email your latest result"
     )
 
 
@@ -57,7 +72,7 @@ async def search_command(update, context):
         await update.message.reply_text("Usage: /search <keyword>")
         return
     if too_fast(user):
-        await update.message.reply_text("Please wait 10 seconds.")
+        await update.message.reply_text("Please try again in 10 seconds.")
         return
 
     logger.info("Search requested by user %s: %r", user, query)
@@ -68,17 +83,21 @@ async def search_command(update, context):
         logger.exception("Search failed for user %s", user)
         await update.message.reply_text("Search failed. Try again.")
         return
+    
+    texts = await asyncio.gather(
+        *(asyncio.to_thread(scrape, link) for _, link in results),
+        return_exceptions=True,
+    )
 
     pages, sources = [], []
-    for title, link in results:
-        try:
-            text = await asyncio.to_thread(scrape, link)
-        except Exception as e:
-            logger.warning("Skipping %s: %s", link, type(e).__name__)
+    for (title, link), text in zip(results, texts):
+        if isinstance(text, Exception):
+            logger.warning("Skipping %s: %s", link, type(text).__name__)
             continue
         if text:
-            pages.append(text[:3800])
-            sources.append(f"{title}\n{link}")
+            number = len(pages) + 1
+            pages.append(f"[{number}] {title[:150]}\n{text[:3800]}")
+            sources.append(f"[{number}] {title}\n{link}")
         if len(pages) == 3:
             break
 
@@ -87,7 +106,7 @@ async def search_command(update, context):
         return
 
     try:
-        summary = await asyncio.to_thread(summarize, "\n\n".join(pages))
+        summary = await asyncio.to_thread(summarize, "\n\n".join(pages), query)
     except Exception:
         logger.exception("Summary failed for user %s", user)
         summary = "AI summary unavailable."
@@ -107,7 +126,7 @@ async def scrape_command(update, context):
     url = context.args[0]
     logger.info("Scrape requested by user %s: %s", user, url)
     if too_fast(user):
-        await update.message.reply_text("Please wait 10 seconds.")
+        await update.message.reply_text("Please try again in 10 seconds.")
         return
 
     await update.message.reply_text("Scraping...")
@@ -224,6 +243,7 @@ def main():
         Application.builder()
         .token(BOT_TOKEN)
         .persistence(persistence)
+        .concurrent_updates(8)
         .post_init(restore_watches)
         .build()
     )
