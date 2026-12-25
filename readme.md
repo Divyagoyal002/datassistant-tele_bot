@@ -23,6 +23,8 @@ Your verified email address and latest result are saved so the bot can send them
 | `/scrape <url>` | Summarize one page |
 | `/watch <keyword>` | Check every 6 hours and send new links |
 | `/unwatch` | Stop watching |
+| `/track <url>` | Check a page every hour and tell you what changed |
+| `/untrack <number>` | Stop tracking a page |
 | `/setemail <email>` | Send a verification code |
 | `/verify <code>` | Verify your email |
 | `/email` | Email your latest result |

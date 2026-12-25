@@ -9,6 +9,7 @@ from telegram import Update
 from telegram.error import BadRequest, NetworkError, TelegramError
 from telegram.ext import Application, CommandHandler, PicklePersistence, filters
 from src.watch import restore_watches, unwatch, watch
+from src.track import start_tracking, track, untrack
 from config import BOT_TOKEN
 from src.emailer import send_email
 from utils.logging_config import setup_logging
@@ -59,6 +60,8 @@ async def start(update, context):
         "/scrape <url> - summarize one page\n"
         "/watch <keyword> - send new links every 6 hours\n"
         "/unwatch - stop watching\n"
+        "/track <url> - tell you when a page changes\n"
+        "/untrack <number> - stop tracking a page\n"
         "/setemail <email> - add your email\n"
         "/verify <code> - confirm your email\n"
         "/email - email your latest result"
@@ -237,6 +240,11 @@ async def email_command(update, context):
     await update.message.reply_text("Email sent. Check your spam folder too.")
 
 
+async def on_startup(app):
+    await restore_watches(app)
+    start_tracking(app)
+
+
 def main():
     persistence = PicklePersistence(filepath="bot_data.pkl", update_interval=10)
     app = (
@@ -244,7 +252,7 @@ def main():
         .token(BOT_TOKEN)
         .persistence(persistence)
         .concurrent_updates(8)
-        .post_init(restore_watches)
+        .post_init(on_startup)
         .build()
     )
     commands = {
@@ -256,6 +264,8 @@ def main():
         "email": email_command,
         "watch": watch,
         "unwatch": unwatch,
+        "track": track,
+        "untrack": untrack,
     }
     for name, handler in commands.items():
         app.add_handler(CommandHandler(name, handler, filters=filters.UpdateType.MESSAGE))

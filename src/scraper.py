@@ -23,7 +23,7 @@ def check_url(url):
             raise BlockedAddress("Private network address")
 
 
-def scrape(url):
+def fetch(url):
     if "://" not in url:
         url = "https://" + url
     url = httpx.URL(url)
@@ -45,8 +45,12 @@ def scrape(url):
                     if time.monotonic() > deadline:
                         raise TimeoutError("Page took too long")
                 html = body.decode(response.encoding or "utf-8", errors="replace")
-            return trafilatura.extract(html)
+            return html
     raise ValueError("Too many redirects")
+
+
+def scrape(url):
+    return trafilatura.extract(fetch(url))
 
 
 if __name__ == "__main__":
