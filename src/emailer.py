@@ -3,7 +3,7 @@ import smtplib
 from dotenv import load_dotenv
 from email.utils import formataddr
 from email.message import EmailMessage
-from formatter import to_html, to_plain
+from utils.formatter import to_html, to_plain
 
 load_dotenv(override=True)
 

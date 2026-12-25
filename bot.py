@@ -4,16 +4,16 @@ import re
 import secrets
 import time
 from datetime import date
-from formatter import to_html
+from utils.formatter import to_html
 from telegram.error import NetworkError
 from telegram.ext import Application, CommandHandler, PicklePersistence, filters
 
 from config import BOT_TOKEN
-from emailer import send_email
-from logging_config import setup_logging
-from scraper import scrape
-from search import search
-from summarizer import summarize
+from src.emailer import send_email
+from utils.logging_config import setup_logging
+from src.scraper import scrape
+from src.search import search
+from src.summarizer import summarize
 
 setup_logging()
 logger = logging.getLogger("bot")

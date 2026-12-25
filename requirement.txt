@@ -1,2 +1,0 @@
-pip install "python-telegram-bot[job-queue]" httpx trafilatura ddgs playwright python-dotenv pandas openpyxl
-playwright install chromium
