@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import re
 import secrets
 import time
@@ -246,7 +247,9 @@ async def on_startup(app):
 
 
 def main():
-    persistence = PicklePersistence(filepath="bot_data.pkl", update_interval=10)
+    persistence = PicklePersistence(
+        filepath=os.environ.get("DATA_FILE", "bot_data.pkl"), update_interval=10
+    )
     app = (
         Application.builder()
         .token(BOT_TOKEN)
