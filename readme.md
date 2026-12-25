@@ -4,7 +4,7 @@ Looking something up often means opening five tabs and skimming each one. I buil
 
 ## Try the bot
 
-Open [@your_bot_username](https://t.me/your_bot_username) in Telegram, press **Start**, and send:
+Open [@yourdataassistanbot](https://t.me/yourdataassistanbot) in Telegram, press **Start**, and send:
 
 ```
 /search latest AI news
